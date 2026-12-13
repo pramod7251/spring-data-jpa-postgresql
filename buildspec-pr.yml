@@ -12,5 +12,5 @@ phases:
     commands:
       - echo "Running Maven unit and integration tests for PR #$PR_NUMBER..."
       - JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn clean verify
-      - echo "Building Docker image to verify Dockerfile integrity..."
+      - echo "Building Docker image to verify Dockerfile integrity...."
       - docker build -t spring-boot-hello-world:pr-check .
