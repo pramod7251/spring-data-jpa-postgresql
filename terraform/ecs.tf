@@ -79,7 +79,11 @@ resource "aws_ecs_task_definition" "initial" {
   cpu                      = "512"
   memory                   = "1024"
   execution_role_arn       = aws_iam_role.ecs_execution_role.arn
-  task_role_arn            = aws_iam_role.ecs_task_role.arn
+  runtime_platform {
+    cpu_architecture        = "ARM64"
+    operating_system_family = "LINUX"
+  }
+  task_role_arn = aws_iam_role.ecs_task_role.arn
 
   container_definitions = jsonencode([{
     name         = "spring-data-jpa-postgres"
