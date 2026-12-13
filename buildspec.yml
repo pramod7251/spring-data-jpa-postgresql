@@ -1,0 +1,68 @@
+version: 0.2
+
+env:
+  variables:
+    IMAGE_REPO_NAME: "spring-data-jpa-postgres"
+    CONTAINER_NAME: "spring-data-jpa-postgres"
+
+phases:
+  install:
+    on-failure: ABORT
+    commands:
+      - echo "Installing OpenJDK 21..."
+      - apt-get update -y && apt-get install -y openjdk-21-jdk
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export PATH=$JAVA_HOME/bin:$PATH
+      - java -version
+
+  pre_build:
+    on-failure: ABORT
+    commands:
+      - echo "Logging in to Amazon ECR..."
+      - AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - ECR_URI="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$IMAGE_REPO_NAME"
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
+      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-7)
+
+  build:
+    on-failure: ABORT
+    commands:
+      - echo "Running Maven unit and integration tests..."
+      - JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn clean verify
+      - echo "Building Docker image..."
+      - docker build -t $ECR_URI:$IMAGE_TAG -t $ECR_URI:latest .
+
+  post_build:
+    on-failure: ABORT
+    commands:
+      - echo "Pushing Docker image to ECR..."
+      - docker push $ECR_URI:$IMAGE_TAG
+      - docker push $ECR_URI:latest
+
+      - echo "Starting and waiting for Amazon ECR image scan..."
+      - aws ecr start-image-scan --repository-name $IMAGE_REPO_NAME --image-id imageTag=$IMAGE_TAG || true
+      - sleep 5
+      - aws ecr wait image-scan-complete --repository-name $IMAGE_REPO_NAME --image-id imageTag=$IMAGE_TAG
+      - |
+        CRITICAL_COUNT=$(aws ecr describe-image-scan-findings \
+          --repository-name $IMAGE_REPO_NAME \
+          --image-id imageTag=$IMAGE_TAG \
+          --query 'imageScanFindings.findingSeverityCounts.CRITICAL' \
+          --output text)
+        echo "Critical vulnerabilities found: $CRITICAL_COUNT"
+        if [ "$CRITICAL_COUNT" != "None" ] && [ "$CRITICAL_COUNT" -gt 0 ]; then
+          echo "Failing pipeline due to CRITICAL vulnerabilities in ECR scan."
+          exit 1
+        fi
+
+      - echo "Generating artifacts for ECS Rolling and Blue/Green deployments..."
+      - printf '[{"name":"%s","imageUri":"%s"}]' "$CONTAINER_NAME" "$ECR_URI:$IMAGE_TAG" > imagedefinitions.json
+      - printf '{"ImageURI":"%s"}' "$ECR_URI:$IMAGE_TAG" > imageDetail.json
+      - envsubst < taskdef.template.json > taskdef.json
+
+artifacts:
+  files:
+    - imagedefinitions.json
+    - imageDetail.json
+    - taskdef.json
+    - appspec.yaml

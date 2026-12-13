@@ -1,0 +1,16 @@
+version: 0.2
+
+phases:
+  install:
+    on-failure: ABORT
+    commands:
+      - apt-get update -y && apt-get install -y openjdk-21-jdk
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export PATH=$JAVA_HOME/bin:$PATH
+  build:
+    on-failure: ABORT
+    commands:
+      - echo "Running Maven unit and integration tests for PR #$PR_NUMBER..."
+      - JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn clean verify
+      - echo "Building Docker image to verify Dockerfile integrity..."
+      - docker build -t spring-boot-hello-world:pr-check .
