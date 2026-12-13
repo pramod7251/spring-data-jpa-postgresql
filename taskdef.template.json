@@ -17,6 +17,15 @@
           "protocol": "tcp"
         }
       ],
+      "environment": [
+        { "name": "SPRING_DATASOURCE_URL", "value": "${DB_JDBC_URL}" },
+        { "name": "SPRING_JPA_HIBERNATE_DDL_AUTO", "value": "update" },
+        { "name": "APP_DB_INIT_ENABLED", "value": "false" }
+      ],
+      "secrets": [
+        { "name": "SPRING_DATASOURCE_USERNAME", "valueFrom": "${DB_SECRET_ARN}:username::" },
+        { "name": "SPRING_DATASOURCE_PASSWORD", "valueFrom": "${DB_SECRET_ARN}:password::" }
+      ],
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {

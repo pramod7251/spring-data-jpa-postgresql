@@ -19,8 +19,8 @@ resource "aws_codebuild_project" "build_and_scan" {
 
   environment {
     compute_type                = "BUILD_GENERAL1_MEDIUM"
-    image                       = "aws/codebuild/standard:7.0"
-    type                        = "LINUX_CONTAINER"
+    image                       = "aws/codebuild/amazonlinux-aarch64-standard:3.0"
+    type                        = "ARM_CONTAINER"
     privileged_mode             = true # Required for Docker builds
     image_pull_credentials_type = "CODEBUILD"
 
@@ -35,6 +35,14 @@ resource "aws_codebuild_project" "build_and_scan" {
     environment_variable {
       name  = "ECS_TASK_ROLE_ARN"
       value = aws_iam_role.ecs_task_role.arn
+    }
+    environment_variable {
+      name  = "DB_JDBC_URL"
+      value = "jdbc:postgresql://${aws_rds_cluster.main.endpoint}:${aws_rds_cluster.main.port}/${aws_rds_cluster.main.database_name}"
+    }
+    environment_variable {
+      name  = "DB_SECRET_ARN"
+      value = aws_rds_cluster.main.master_user_secret[0].secret_arn
     }
   }
 

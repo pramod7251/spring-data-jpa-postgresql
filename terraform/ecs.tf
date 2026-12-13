@@ -21,7 +21,7 @@ resource "aws_lb" "main" {
 }
 
 resource "aws_lb_target_group" "blue" {
-  name        = "${var.project_name}-tg-blue"
+  name        = "${substr(var.project_name, 0, 19)}-blue"
   port        = 8080
   protocol    = "HTTP"
   vpc_id      = aws_vpc.main.id
@@ -34,7 +34,7 @@ resource "aws_lb_target_group" "blue" {
 }
 
 resource "aws_lb_target_group" "green" {
-  name        = "${var.project_name}-tg-green"
+  name        = "${substr(var.project_name, 0, 19)}-green"
   port        = 8080
   protocol    = "HTTP"
   vpc_id      = aws_vpc.main.id
@@ -82,10 +82,19 @@ resource "aws_ecs_task_definition" "initial" {
   task_role_arn            = aws_iam_role.ecs_task_role.arn
 
   container_definitions = jsonencode([{
-    name      = "spring-data-jpa-postgres"
-    image     = "${aws_ecr_repository.app.repository_url}:latest"
-    essential = true
+    name         = "spring-data-jpa-postgres"
+    image        = "${aws_ecr_repository.app.repository_url}:latest"
+    essential    = true
     portMappings = [{ containerPort = 8080, protocol = "tcp" }]
+    environment = [
+      { name = "SPRING_DATASOURCE_URL", value = "jdbc:postgresql://${aws_rds_cluster.main.endpoint}:${aws_rds_cluster.main.port}/${aws_rds_cluster.main.database_name}" },
+      { name = "SPRING_JPA_HIBERNATE_DDL_AUTO", value = "update" },
+      { name = "APP_DB_INIT_ENABLED", value = "false" }
+    ]
+    secrets = [
+      { name = "SPRING_DATASOURCE_USERNAME", valueFrom = "${aws_rds_cluster.main.master_user_secret[0].secret_arn}:username::" },
+      { name = "SPRING_DATASOURCE_PASSWORD", valueFrom = "${aws_rds_cluster.main.master_user_secret[0].secret_arn}:password::" }
+    ]
   }])
 }
 

@@ -8,11 +8,9 @@ env:
 phases:
   install:
     on-failure: ABORT
+    runtime-versions:
+      java: corretto21
     commands:
-      - echo "Installing OpenJDK 21..."
-      - apt-get update -y && apt-get install -y openjdk-21-jdk
-      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-      - export PATH=$JAVA_HOME/bin:$PATH
       - java -version
 
   pre_build:
@@ -28,7 +26,7 @@ phases:
     on-failure: ABORT
     commands:
       - echo "Running Maven unit and integration tests..."
-      - JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn clean verify
+      - mvn clean verify
       - echo "Building Docker image..."
       - docker build -t $ECR_URI:$IMAGE_TAG -t $ECR_URI:latest .
 
@@ -66,3 +64,7 @@ artifacts:
     - imageDetail.json
     - taskdef.json
     - appspec.yaml
+
+cache:
+  paths:
+    - '/root/.m2/**/*'

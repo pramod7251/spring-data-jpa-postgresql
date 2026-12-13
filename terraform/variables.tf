@@ -31,3 +31,33 @@ variable "vpc_cidr" {
   type        = string
   default     = "10.0.0.0/16"
 }
+
+variable "db_name" {
+  description = "Initial database name for Aurora PostgreSQL"
+  type        = string
+  default     = "appdb"
+}
+
+variable "db_master_username" {
+  description = "Aurora master username; its generated password is managed in Secrets Manager"
+  type        = string
+  default     = "appadmin"
+}
+
+variable "db_min_capacity" {
+  description = "Minimum Aurora Serverless v2 capacity in ACUs"
+  type        = number
+  default     = 0.5
+}
+
+variable "db_max_capacity" {
+  description = "Maximum Aurora Serverless v2 capacity in ACUs"
+  type        = number
+  default     = 4
+}
+
+variable "db_instance_count" {
+  description = "Number of Aurora Serverless v2 instances"
+  type        = number
+  default     = 2
+}
